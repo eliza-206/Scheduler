@@ -1,0 +1,290 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>CPU Scheduling Simulator</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+body {
+    font-family: Arial;
+    background: linear-gradient(135deg,#667eea,#764ba2);
+    margin:0;
+    padding:20px;
+}
+
+.container{
+    background:white;
+    padding:25px;
+    border-radius:15px;
+    max-width:1000px;
+    margin:auto;
+    box-shadow:0 10px 30px rgba(0,0,0,0.2);
+}
+
+h2{
+    text-align:center;
+}
+
+input,select{
+    padding:8px;
+    margin:5px;
+    border-radius:6px;
+    border:1px solid #ccc;
+}
+
+button{
+    padding:10px 20px;
+    background:#667eea;
+    color:white;
+    border:none;
+    cursor:pointer;
+    border-radius:6px;
+}
+
+button:hover{
+    background:#5a67d8;
+}
+
+table{
+    width:100%;
+    border-collapse:collapse;
+    margin-top:15px;
+}
+
+th{
+    background:#667eea;
+    color:white;
+}
+
+th,td{
+    border:1px solid #ddd;
+    padding:8px;
+    text-align:center;
+}
+
+#gantt{
+    margin-top:30px;
+}
+
+.gantt-row{
+    display:flex;
+    align-items:center;
+}
+
+.block{
+    height:55px;
+    display:flex;
+    justify-content:center;
+    align-items:center;
+    color:white;
+    font-weight:bold;
+    border-radius:6px;
+    margin-right:2px;
+}
+
+.time-row{
+    display:flex;
+    font-size:13px;
+    margin-top:5px;
+}
+
+.time-cell{
+    text-align:left;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+
+<h2>✨ CPU Scheduling Simulator ✨</h2>
+
+<h3>Add Process</h3>
+PID: <input type="text" id="pid">
+AT: <input type="number" id="at">
+BT: <input type="number" id="bt">
+Priority: <input type="number" id="pr">
+<button onclick="addProcess()">Add</button>
+
+<h3>Select Algorithm</h3>
+<select id="algo">
+    <option value="FCFS">FCFS</option>
+    <option value="SJF">SJF (Non-Preemptive)</option>
+    <option value="PRIORITY">Priority (Non-Preemptive)</option>
+</select>
+
+<button onclick="simulate()">Simulate</button>
+
+<h3>Process Table</h3>
+<table id="ptable">
+<tr>
+<th>PID</th>
+<th>AT</th>
+<th>BT</th>
+<th>PR</th>
+</tr>
+</table>
+
+<h3>Results</h3>
+<table id="resultTable"></table>
+
+<h3>Gantt Chart</h3>
+<div id="gantt"></div>
+
+<h3>Average Waiting Time: <span id="avgWT"></span></h3>
+
+</div>
+
+<script>
+
+let processes = [];
+
+function addProcess(){
+
+    let pid=document.getElementById("pid").value;
+    let at=parseInt(document.getElementById("at").value);
+    let bt=parseInt(document.getElementById("bt").value);
+    let pr=parseInt(document.getElementById("pr").value);
+
+    if(pid===""||isNaN(at)||isNaN(bt)){
+        alert("Enter valid inputs");
+        return;
+    }
+
+    processes.push({pid,at,bt,pr});
+
+    let row=document.getElementById("ptable").insertRow();
+    row.insertCell(0).innerHTML=pid;
+    row.insertCell(1).innerHTML=at;
+    row.insertCell(2).innerHTML=bt;
+    row.insertCell(3).innerHTML=pr;
+
+    document.getElementById("pid").value="";
+    document.getElementById("at").value="";
+    document.getElementById("bt").value="";
+    document.getElementById("pr").value="";
+}
+
+function simulate(){
+
+    if(processes.length===0){
+        alert("Add processes first");
+        return;
+    }
+
+    let algo=document.getElementById("algo").value;
+    let time=0,completed=0;
+    let n=processes.length;
+    let result=[];
+    let gantt=[];
+
+    let proc=JSON.parse(JSON.stringify(processes));
+
+    while(completed<n){
+
+        let available=proc.filter(p=>p.at<=time && !p.done);
+
+        if(available.length===0){
+            gantt.push({pid:"Idle",start:time,end:time+1});
+            time++;
+            continue;
+        }
+
+        if(algo==="FCFS")
+            available.sort((a,b)=>a.at-b.at);
+        else if(algo==="SJF")
+            available.sort((a,b)=>a.bt-b.bt);
+        else
+            available.sort((a,b)=>a.pr-b.pr);
+
+        let current=available[0];
+
+        current.wt=time-current.at;
+        time+=current.bt;
+        current.tat=time-current.at;
+        current.done=true;
+
+        gantt.push({pid:current.pid,start:time-current.bt,end:time});
+        result.push(current);
+
+        completed++;
+    }
+
+    displayResults(result);
+    drawGantt(gantt);
+}
+
+function displayResults(result){
+
+    let table=document.getElementById("resultTable");
+    table.innerHTML=`
+    <tr>
+    <th>PID</th>
+    <th>Waiting Time</th>
+    <th>Turnaround Time</th>
+    </tr>`;
+
+    let total=0;
+
+    result.forEach(p=>{
+        let row=table.insertRow();
+        row.insertCell(0).innerHTML=p.pid;
+        row.insertCell(1).innerHTML=p.wt;
+        row.insertCell(2).innerHTML=p.tat;
+        total+=p.wt;
+    });
+
+    document.getElementById("avgWT").innerHTML=
+    (total/result.length).toFixed(2);
+}
+
+function drawGantt(gantt){
+
+    let container=document.getElementById("gantt");
+    container.innerHTML="";
+
+    let ganttRow=document.createElement("div");
+    ganttRow.className="gantt-row";
+
+    let timeRow=document.createElement("div");
+    timeRow.className="time-row";
+
+    let scale=50;
+
+    gantt.forEach(g=>{
+
+        let duration=g.end-g.start;
+
+        let block=document.createElement("div");
+        block.className="block";
+        block.style.width=(duration*scale)+"px";
+
+        if(g.pid==="Idle")
+            block.style.background="#999";
+        else
+            block.style.background="#667eea";
+
+        block.innerHTML=g.pid;
+        ganttRow.appendChild(block);
+
+        let timeCell=document.createElement("div");
+        timeCell.className="time-cell";
+        timeCell.style.width=(duration*scale)+"px";
+        timeCell.innerHTML=g.start;
+        timeRow.appendChild(timeCell);
+    });
+
+    let lastTime=document.createElement("div");
+    lastTime.className="time-cell";
+    lastTime.innerHTML=gantt[gantt.length-1].end;
+    timeRow.appendChild(lastTime);
+
+    container.appendChild(ganttRow);
+    container.appendChild(timeRow);
+}
+
+</script>
+
+</body>
+</html>
